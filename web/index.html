@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PO Bridge</title>
+  <meta name="description" content="Turn a shop's purchase-order report into Accurate 5 import files, entirely in your browser.">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f6f5c'/%3E%3Cpath d='M7 20c4-8 14-8 18 0' fill='none' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3Cpath d='M7 20v4M25 20v4M16 14v10' stroke='%23fff' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="top">
+    <div class="wrap top-inner">
+      <div class="brand">
+        <span class="logo" aria-hidden="true"></span>
+        <div>
+          <strong>PO Bridge</strong>
+          <span class="muted">Shop reports → Accurate 5 imports</span>
+        </div>
+      </div>
+      <div id="runtime" class="runtime" data-state="loading"><span class="dot"></span><span id="runtime-text">Loading Python…</span></div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="intro">
+      <h1>Turn a purchase-order report into files Accurate 5 can import.</h1>
+      <p>Drop in the shop's Excel report and a reference export from Accurate. PO Bridge finds the item rows, skips subtotals and zero quantities, and writes the Purchase Order XML ready to import. It also writes a repurchase order from <em>Reorder Qty</em> when there is one.</p>
+      <p class="privacy">🔒 Runs entirely in your browser (Python via WebAssembly). Your files are never uploaded.</p>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-tab="po">Purchase orders</button>
+      <button role="tab" aria-selected="false" data-tab="items">Item master</button>
+      <button role="tab" aria-selected="false" data-tab="roundtrip">XML ⇄ Excel</button>
+    </nav>
+
+    <!-- Purchase orders -->
+    <section class="panel" data-panel="po">
+      <div class="panel-head">
+        <p>Shop report + a Purchase Order exported from Accurate (used as the format reference) → Purchase Order XML, plus a repurchase order for <em>Reorder Qty</em>.</p>
+        <button type="button" class="link" data-sample="po">Fill with sample files</button>
+      </div>
+      <div class="grid2">
+        <label class="drop" data-input="po-shop"><input type="file" accept=".xlsx,.xls"><span class="drop-title">Shop report</span><span class="drop-hint">.xlsx: “No. Item”, “Keterangan Item”, “Quantity”, “Reorder Qty”</span><span class="drop-file"></span></label>
+        <label class="drop" data-input="po-ref"><input type="file" accept=".xml"><span class="drop-title">Reference PO export</span><span class="drop-hint">.xml from Accurate 5 (Export → Purchase Order)</span><span class="drop-file"></span></label>
+      </div>
+      <div class="fields">
+        <label>PO number <input id="po-pono" placeholder="e.g. 2001" required></label>
+        <label>PO date <input id="po-date" type="date"><small>Blank = date from the report</small></label>
+        <label>Branch code <input id="po-branch" inputmode="numeric"><small>Blank = same as reference</small></label>
+      </div>
+      <button type="button" class="primary" data-run="po">Create purchase orders</button>
+    </section>
+
+    <!-- Item master -->
+    <section class="panel" data-panel="items" hidden>
+      <div class="panel-head">
+        <p>Create the items (Barang) from the report that don't exist in Accurate yet. Accounts, unit and warehouse are copied from a template item in the reference export.</p>
+        <button type="button" class="link" data-sample="items">Fill with sample files</button>
+      </div>
+      <div class="grid2">
+        <label class="drop" data-input="items-shop"><input type="file" accept=".xlsx,.xls"><span class="drop-title">Shop report</span><span class="drop-hint">.xlsx</span><span class="drop-file"></span></label>
+        <label class="drop" data-input="items-ref"><input type="file" accept=".xml"><span class="drop-title">Reference item export</span><span class="drop-hint">.xml from Accurate 5 (Export → Barang)</span><span class="drop-file"></span></label>
+      </div>
+      <div class="fields">
+        <label>Template item <input id="items-template" value="1001"><small>Item no. to copy defaults from</small></label>
+        <label>Branch code <input id="items-branch" inputmode="numeric"><small>Blank = same as reference</small></label>
+        <label class="check"><input id="items-existing" type="checkbox"> Include items already in the reference</label>
+      </div>
+      <button type="button" class="primary" data-run="items">Create item XML</button>
+    </section>
+
+    <!-- Round trip -->
+    <section class="panel" data-panel="roundtrip" hidden>
+      <div class="panel-head">
+        <p>Edit an Accurate Purchase Order in Excel: convert the XML to an editable template, change it, then convert it back.</p>
+        <button type="button" class="link" data-sample="roundtrip">Fill with sample file</button>
+      </div>
+      <div class="grid2">
+        <div class="stack">
+          <label class="drop" data-input="rt-xml"><input type="file" accept=".xml"><span class="drop-title">Accurate PO XML</span><span class="drop-hint">→ Excel template</span><span class="drop-file"></span></label>
+          <button type="button" class="primary" data-run="x2e">Convert to Excel</button>
+        </div>
+        <div class="stack">
+          <label class="drop" data-input="rt-xlsx"><input type="file" accept=".xlsx"><span class="drop-title">Filled template</span><span class="drop-hint">.xlsx → Accurate XML</span><span class="drop-file"></span></label>
+          <div class="fields one"><label>Branch code <input id="rt-branch" inputmode="numeric"><small>Optional override</small></label></div>
+          <button type="button" class="primary" data-run="e2x">Convert to XML</button>
+        </div>
+      </div>
+    </section>
+
+    <section id="result" class="result" hidden aria-live="polite"></section>
+
+    <footer class="foot">
+      <p>Built for a parts shop's real Accurate 5 workflow: a command-line tool and Tk desktop app, now also this web app running the same Python code. <a href="https://github.com/Klosop/po-bridge">Source on GitHub</a>. Sample files are made up.</p>
+    </footer>
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.27.2/full/pyodide.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

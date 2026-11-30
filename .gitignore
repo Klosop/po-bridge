@@ -1,0 +1,9 @@
+_site/
+__pycache__/
+*.pyc
+output/
+work/
+build/
+dist/
+.venv*/
+*.exe

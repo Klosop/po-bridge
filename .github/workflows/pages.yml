@@ -1,0 +1,43 @@
+name: Deploy web app to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Smoke-test the converter on the samples
+        run: |
+          cd converter
+          python -m accurate5_converter inspect-shop ../web/samples/shop-report.xlsx
+          python -m accurate5_converter shop-po-xmls ../web/samples/shop-report.xlsx --reference-xml ../web/samples/po-reference.xml \
+            --purchase-template /tmp/p.xlsx --purchase-xml /tmp/p.xml --purchase-pono 2001 \
+            --repurchase-template /tmp/r.xlsx --repurchase-xml /tmp/r.xml
+      - name: Assemble site
+        run: |
+          mkdir -p _site/py/accurate5_converter _site/samples
+          cp web/index.html web/style.css web/app.js web/bridge.py _site/
+          cp web/samples/*.xml web/samples/*.xlsx _site/samples/
+          cp converter/accurate5_converter/{__init__,xlsxio,xml_format,shop,item_format}.py _site/py/accurate5_converter/
+      - uses: actions/upload-pages-artifact@v3
+      - id: deployment
+        uses: actions/deploy-pages@v4
